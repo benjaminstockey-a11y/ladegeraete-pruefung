@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ladegeräte-Prüfung</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <h1>⚡ Ladegeräte-Prüfung</h1>
+  <nav>
+    <button id="neu">＋ Neues Protokoll</button>
+    <button id="verlauf">🕘 Verlauf</button>
+    <button id="einst">⚙ Einstellungen</button>
+  </nav>
+  <span id="version" class="hint"></span>
+</header>
+<div id="update" class="update" hidden></div>
+<main>
+  <section id="verlaufBox" hidden></section>
+  <form id="formular" autocomplete="off"></form>
+</main>
+<footer id="leiste">
+  <span id="meldung"></span>
+  <button id="speichern">💾 Speichern</button>
+  <button id="pdf" class="haupt">📄 PDF erstellen</button>
+  <button id="xlsx">📊 Excel speichern</button>
+  <button id="drucken">🖨 Drucken</button>
+</footer>
+<dialog id="einstDlg">
+  <h2>Einstellungen</h2>
+  <label>Servicetechniker (Name im Protokoll)<input id="einstName"></label>
+  <label class="zeile"><input type="checkbox" id="einstTest"> Testversionen erhalten</label>
+  <p class="hint" id="einstInfo"></p>
+  <div class="zeile"><button id="einstOk" class="haupt">Speichern</button><button id="einstZu">Abbrechen</button><button id="updPruefen">Nach Update suchen</button></div>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>
