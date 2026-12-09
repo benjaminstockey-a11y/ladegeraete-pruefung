@@ -16,11 +16,12 @@ import (
 
 // Ein gespeichertes Prüfprotokoll: Eingaben des Formulars, Zelle -> Text, Kreuz -> an/aus
 type Protokoll struct {
-	ID     string            `json:"id"`
-	Titel  string            `json:"titel"`
-	Zeit   int64             `json:"zeit"` // zuletzt geändert (ms)
-	Werte  map[string]string `json:"werte"`
-	Kreuze map[string]bool   `json:"kreuze"`
+	ID         string            `json:"id"`
+	Titel      string            `json:"titel"`
+	Zeit       int64             `json:"zeit"`                 // zuletzt geändert (ms)
+	Uebergeben int64             `json:"uebergeben,omitempty"` // zuletzt an die Service-Mappe übergeben (ms)
+	Werte      map[string]string `json:"werte"`
+	Kreuze     map[string]bool   `json:"kreuze"`
 	// Zeilen der Messgeräte-Tabelle: [[Fabrikat, Typ, Nr., Kalibrierung], …]
 	Geraete [][]string `json:"geraete,omitempty"`
 }
@@ -63,6 +64,11 @@ func (s *Speicher) Speichern(p *Protokoll) error {
 	}
 	p.Zeit = time.Now().UnixMilli()
 	p.Titel = ProtokollTitel(p)
+	if p.Uebergeben == 0 {
+		if alt, err := s.Laden(p.ID); err == nil {
+			p.Uebergeben = alt.Uebergeben // Eingaben ändern nichts daran, wann zuletzt übergeben wurde
+		}
+	}
 	b, err := json.MarshalIndent(p, "", " ")
 	if err != nil {
 		return err
@@ -156,4 +162,17 @@ func ProtokollTitel(p *Protokoll) string {
 		titel += " · " + d
 	}
 	return titel
+}
+
+func (s *Speicher) UebergabeVermerken(id string) {
+	if p, err := s.Laden(id); err == nil {
+		p.Uebergeben = time.Now().UnixMilli()
+		if p.Zeit > p.Uebergeben {
+			p.Uebergeben = p.Zeit
+		}
+		b, _ := json.MarshalIndent(p, "", " ")
+		s.mu.Lock()
+		_ = os.WriteFile(filepath.Join(s.ProtokollOrdner(), id+".json"), b, 0o644)
+		s.mu.Unlock()
+	}
 }

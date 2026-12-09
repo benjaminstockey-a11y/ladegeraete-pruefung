@@ -84,5 +84,13 @@ func Uebergeben(p *Protokoll, von string) (string, error) {
 	if err := os.WriteFile(tmp, b, 0o644); err != nil {
 		return "", err
 	}
-	return pfad, os.Rename(tmp, pfad)
+	if err := os.Rename(tmp, pfad); err != nil {
+		return "", err
+	}
+	// Kontrolle: Datei wieder einlesen – nur dann gilt die Übergabe als geklappt
+	var kontrolle Uebergabe
+	if g, err := os.ReadFile(pfad); err != nil || json.Unmarshal(g, &kontrolle) != nil || kontrolle.ID != p.ID || len(kontrolle.Werte) != len(u.Werte) {
+		return "", errors.New("Die Übergabe-Datei konnte nicht sicher geschrieben werden.")
+	}
+	return pfad, nil
 }

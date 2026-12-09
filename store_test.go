@@ -29,6 +29,14 @@ func TestSpeicherUndZellen(t *testing.T) {
 	if _, err := sp.Laden("../../x"); err == nil {
 		t.Fatal("ungültige ID muss abgelehnt werden")
 	}
+	g.Werte["A5"] = "Neu"
+	sp.UebergabeVermerken(p.ID)
+	g2, _ := sp.Laden(p.ID)
+	g2.Uebergeben = 0
+	_ = sp.Speichern(g2)
+	if g3, _ := sp.Laden(p.ID); g3.Uebergeben == 0 {
+		t.Fatal("Übergabe-Zeitpunkt muss beim Speichern erhalten bleiben")
+	}
 	if err := sp.Loeschen(p.ID); err != nil {
 		t.Fatal(err)
 	}

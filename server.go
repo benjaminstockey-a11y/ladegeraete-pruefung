@@ -114,10 +114,13 @@ func (a *App) Handler() http.Handler {
 			fehler(w, err.Error())
 			return
 		}
-		if _, err := Uebergeben(&p, a.sp.EinstLaden().Name); err != nil {
-			fehler(w, err.Error())
+		pfad, err := Uebergeben(&p, a.sp.EinstLaden().Name)
+		if err != nil {
+			fehler(w, "Übergabe fehlgeschlagen: "+err.Error()+" Das Protokoll ist gespeichert – im Verlauf kann es später erneut übergeben werden.")
 			return
 		}
+		a.sp.UebergabeVermerken(p.ID)
+		_ = pfad
 		schreibe(w, map[string]any{"ok": true, "id": p.ID})
 	})
 	api("/api/update-pruefen", func(w http.ResponseWriter, r *http.Request) {

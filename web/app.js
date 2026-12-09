@@ -42,7 +42,13 @@ function el(tag, attr, ...kind) {
   for (const [k, v] of Object.entries(attr || {})) { if (k === "class") e.className = v; else e[k] = v; }
   e.append(...kind); return e;
 }
-function aendern() { geaendert = true; meld(""); }
+let autoT = 0;
+// Jede Eingabe wird kurz danach automatisch gespeichert – bei Absturz oder Fehler geht nichts verloren
+function aendern() {
+  geaendert = true; meld("");
+  clearTimeout(autoT);
+  autoT = setTimeout(async () => { const r = await api("speichern", aktuell).catch(() => null); if (r && r.ok) { aktuell.id = r.id; geaendert = false; meld("Automatisch gespeichert."); } else meld("Automatisches Speichern fehlgeschlagen!", "fehler"); }, 1200);
+}
 
 function neuesProtokoll(daten) {
   aktuell = daten || {id: "", werte: {}, kreuze: {}, geraete: []};
@@ -98,6 +104,7 @@ function zeichnen() {
 }
 
 async function speichern(still) {
+  clearTimeout(autoT);
   const r = await api("speichern", aktuell);
   if (!r.ok) { meld(r.error || "Speichern nicht möglich.", "fehler"); return false; }
   aktuell.id = r.id; geaendert = false;
@@ -113,7 +120,8 @@ async function uebergeben(protokoll) {
   try {
     if (!protokoll) { if (!await speichern(true)) return; }
     const r = await api("uebergeben", protokoll || aktuell);
-    meld(r.ok ? "Übergeben. In der Service-Mappe: Formulare → Prüfung elektr. Geräte → „Aus Ladegeräte-Prüfung holen“." : (r.error || "Übergabe nicht möglich."), r.ok ? "ok" : "fehler");
+    if (r.ok && !protokoll) aktuell.uebergeben = Date.now();
+    meld(r.ok ? "Übergeben. In der Service-Mappe: Formulare → Prüfung elektr. Geräte → „Aus Ladegeräte-Prüfung holen“." : (r.error || "Übergabe nicht möglich. Das Protokoll ist gespeichert."), r.ok ? "ok" : "fehler");
   } catch (e) { meld("Keine Verbindung zum Programm.", "fehler"); }
   finally { knopf.disabled = false; }
 }
@@ -129,7 +137,7 @@ async function verlauf() {
     ueb.onclick = async () => { const x = await api("laden", undefined, "?id=" + p.id); if (x.ok) { await uebergeben(x.protokoll); $("#verlaufBox").hidden = true; $("#formular").hidden = false; $("#leiste").hidden = false; neuesProtokoll(x.protokoll); } };
     auf.onclick = async () => { const x = await api("laden", undefined, "?id=" + p.id); if (x.ok) neuesProtokoll(x.protokoll); };
     weg.onclick = async () => { if (confirm("Dieses Protokoll löschen?")) { await api("loeschen", {}, "?id=" + p.id); verlauf(); } };
-    l.append(el("div", {class: "eintrag"}, el("span", {}, p.titel || "Prüfprotokoll"), el("span", {class: "hint"}, new Date(p.zeit).toLocaleString("de-DE")), auf, ueb, weg));
+    l.append(el("div", {class: "eintrag"}, el("span", {}, p.titel || "Prüfprotokoll"), el("span", {class: "hint"}, new Date(p.zeit).toLocaleString("de-DE") + " · " + (p.uebergeben && p.uebergeben >= p.zeit ? "✔ übergeben" : "noch nicht übergeben")), auf, ueb, weg));
   }
   if (!(r.liste || []).length) l.append(el("p", {class: "hint"}, "Noch keine Protokolle gespeichert."));
   box.append(l); box.hidden = false; $("#formular").hidden = true; $("#leiste").hidden = true;
@@ -149,6 +157,15 @@ async function start() {
   updateAnzeige(info.update);
   setInterval(() => api("ping", {}).catch(() => {}), 4000); api("ping", {});
   neuesProtokoll();
+  // Letzten, noch nicht übergebenen Stand der letzten 24 Stunden wiederherstellen
+  try {
+    const l = (await api("liste")).liste || [];
+    const n = l[0];
+    if (n && Date.now() - n.zeit < 864e5 && !(n.uebergeben && n.uebergeben >= n.zeit)) {
+      const x = await api("laden", undefined, "?id=" + n.id);
+      if (x.ok) { neuesProtokoll(x.protokoll); meld("Letzter Stand wiederhergestellt: " + (n.titel || "Prüfprotokoll"), "ok"); }
+    }
+  } catch (e) {}
   if (!info.einst.name) { $("#einstName").value = info.benutzer; $("#einstDlg").showModal(); }
 }
 $("#neu").onclick = async () => { if (geaendert) await speichern(true); neuesProtokoll(); };
