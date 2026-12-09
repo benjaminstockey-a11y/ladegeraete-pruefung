@@ -81,10 +81,6 @@ func Oeffnen(pfad string) error {
 	return versteckt(exec.Command("rundll32", "url.dll,FileProtocolHandler", pfad)).Start()
 }
 
-func OrdnerZeigen(pfad string) error {
-	return exec.Command("explorer.exe", "/select,"+pfad).Start()
-}
-
 func InstallOrdner() string {
 	return filepath.Join(os.Getenv("LOCALAPPDATA"), "Programs", "Ladegeraete-Pruefung")
 }

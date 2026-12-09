@@ -34,22 +34,6 @@ func DatenOrdner() string {
 	return filepath.Join(h, ".ladegeraete-pruefung")
 }
 
-// Ordner für fertige PDFs/Excel-Dateien: Dokumente\Ladegeräte-Prüfung
-func AusgabeOrdner() string {
-	if d := os.Getenv("LP_AUSGABE"); d != "" {
-		return d
-	}
-	h, _ := os.UserHomeDir()
-	for _, p := range []string{filepath.Join(os.Getenv("OneDrive"), "Dokumente"), filepath.Join(os.Getenv("OneDrive"), "Documents"), filepath.Join(h, "Documents"), filepath.Join(h, "Dokumente")} {
-		if p != "" && p != "Dokumente" && p != "Documents" {
-			if st, err := os.Stat(p); err == nil && st.IsDir() {
-				return filepath.Join(p, "Ladegeräte-Prüfung")
-			}
-		}
-	}
-	return filepath.Join(h, "Ladegeräte-Prüfung")
-}
-
 var dateiUnzulaessig = regexp.MustCompile(`[\\/:*?"<>|\x00-\x1f]+`)
 
 func DateiName(s string) string {
@@ -70,10 +54,4 @@ func dateiKopieren(von, nach string) error {
 		return err
 	}
 	return os.WriteFile(nach, b, 0o644)
-}
-
-// Nur Dateien im Ausgabeordner dürfen im Explorer gezeigt werden
-func imAusgabeOrdner(p string) bool {
-	rel, err := filepath.Rel(AusgabeOrdner(), p)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
 }

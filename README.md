@@ -1,13 +1,14 @@
 # Ladegeräte-Prüfung
 
-Windows-Programm für das Prüfprotokoll „Prüfung elektr. Geräte“ (Ladegeräte): Formular ausfüllen,
-als PDF oder Excel speichern oder drucken. Die Felder entsprechen dem Formular in der Service-Mappe;
-ausgefüllt wird das Blatt „Prüfung elektr. Geräte“ der Vorlage „Allgemeine Vorlagen“ (Microsoft Excel nötig).
+Programm, um das Prüfprotokoll „Prüfung elektr. Geräte“ schon am Ladegerät so weit wie möglich auszufüllen.
+Mit „An Service-Mappe übergeben“ wird der Entwurf bereitgelegt; in der Service-Mappe holt man ihn unter
+Formulare → Prüfung elektr. Geräte → „Aus Ladegeräte-Prüfung holen“ und arbeitet dort weiter (Auftrag, Unterschrift, PDF, Mail).
+Die Felder und Schlüssel (Zelle, „#Check Box n“) sind dieselben wie in der Service-Mappe.
 
 ## Aufbau
 - Go (nur Standardbibliothek), Oberfläche als Web-Seite (`web/`) im Edge-App-Fenster
-- `ausgabe_windows.go` – Excel im Hintergrund (PowerShell/COM), Vorlage `vorlagen/Allgemeine-Vorlagen.xlsm`
-- `store.go` – Protokolle und Einstellungen in `%APPDATA%\Ladegeraete-Pruefung`; fertige Dateien in `Dokumente\Ladegeräte-Prüfung\<Auftraggeber>`
+- `ausgabe.go` – Übergabe-Datei (Format „LPE1“) in `%APPDATA%\Ladegeraete-Pruefung\uebergabe`
+- `store.go` – Protokolle und Einstellungen in `%APPDATA%\Ladegeraete-Pruefung`
 - `update.go` – Auto-Update über GitHub-Releases
 
 ## Bauen

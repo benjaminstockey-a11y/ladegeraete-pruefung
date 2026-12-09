@@ -19,11 +19,11 @@ func TestSpeicherUndZellen(t *testing.T) {
 	if l := sp.Liste(); len(l) != 1 || l[0].Werte != nil {
 		t.Fatalf("liste: %+v", l)
 	}
-	w, k, err := zellenWerte(g)
-	if err != nil || w["H51"] != "Fluke" || w["Y51"] != "2027-01-01" || !k["Check Box 1"] {
-		t.Fatalf("zellen: %v %v %v", w, k, err)
+	u, err := uebergabeBauen(g, "Max")
+	if err != nil || u.Werte["H51"] != "Fluke" || u.Werte["Y51"] != "2027-01-01" || u.Werte["#Check Box 1"] != true || u.Format != "LPE1" {
+		t.Fatalf("übergabe: %+v %v", u, err)
 	}
-	if _, _, err := zellenWerte(&Protokoll{Werte: map[string]string{"A1;x": "1"}}); err == nil {
+	if _, err := uebergabeBauen(&Protokoll{Werte: map[string]string{"A1;x": "1"}}, ""); err == nil {
 		t.Fatal("ungültige Zelle muss abgelehnt werden")
 	}
 	if _, err := sp.Laden("../../x"); err == nil {

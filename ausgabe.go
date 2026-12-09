@@ -13,30 +13,30 @@ import (
 var zelleRe = regexp.MustCompile(`^[A-Z]{1,3}[0-9]{1,4}$`)
 var kreuzRe = regexp.MustCompile(`^Check Box [0-9]{1,3}$`)
 
-const blattName = "Prüfung elektr. Geräte"
-
-// Messgeräte-Tabelle der Vorlage: Zeilen 51–53, Spalten H (Fabrikat), N (Typ), R (Nr.), Y (Kalibrierung)
+// Messgeräte-Tabelle des Formulars: Zeilen 51–53, Spalten H (Fabrikat), N (Typ), R (Nr.), Y (Kalibrierung)
 var geraeteSpalten = []string{"H", "N", "R", "Y"}
 var geraeteZeilen = []int{51, 52, 53}
 
-type AusgabeAnfrage struct {
-	Protokoll
-	PDF     bool `json:"pdf"`
-	XLSX    bool `json:"xlsx"`
-	Drucken bool `json:"drucken"`
+// Übergabe an die Service-Mappe: eine Datei je Protokoll in %APPDATA%\Ladegeraete-Pruefung\uebergabe.
+// Die Schlüssel sind dieselben wie in der Service-Mappe (Zelle -> Text, „#Check Box n“ -> an/aus),
+// so lässt sich der Entwurf dort 1:1 ins Formular „Prüfung elektr. Geräte“ übernehmen.
+type Uebergabe struct {
+	Format   string         `json:"format"` // „LPE1“
+	Formular string         `json:"formular"`
+	ID       string         `json:"id"`
+	Titel    string         `json:"titel"`
+	Zeit     int64          `json:"zeit"`
+	Von      string         `json:"von"`
+	Werte    map[string]any `json:"werte"`
 }
 
-type AusgabeErgebnis struct {
-	PDF  string `json:"pdf,omitempty"`
-	XLSX string `json:"xlsx,omitempty"`
-}
+func UebergabeOrdner() string { return filepath.Join(DatenOrdner(), "uebergabe") }
 
-// Werte + Messgeräte zu einer Zellenliste zusammenführen
-func zellenWerte(p *Protokoll) (map[string]string, map[string]bool, error) {
-	werte := map[string]string{}
+func uebergabeBauen(p *Protokoll, von string) (*Uebergabe, error) {
+	werte := map[string]any{}
 	for k, v := range p.Werte {
 		if !zelleRe.MatchString(k) {
-			return nil, nil, errors.New("Ungültige Zelle: " + k)
+			return nil, errors.New("Ungültige Zelle: " + k)
 		}
 		if strings.TrimSpace(v) != "" {
 			werte[k] = strings.TrimSpace(v)
@@ -52,14 +52,13 @@ func zellenWerte(p *Protokoll) (map[string]string, map[string]bool, error) {
 			}
 		}
 	}
-	kreuze := map[string]bool{}
 	for k, v := range p.Kreuze {
 		if !kreuzRe.MatchString(k) {
-			return nil, nil, errors.New("Ungültiges Kästchen: " + k)
+			return nil, errors.New("Ungültiges Kästchen: " + k)
 		}
-		kreuze[k] = v
+		werte["#"+k] = v
 	}
-	return werte, kreuze, nil
+	return &Uebergabe{Format: "LPE1", Formular: "pruefung", ID: p.ID, Titel: ProtokollTitel(p), Zeit: time.Now().UnixMilli(), Von: von, Werte: werte}, nil
 }
 
 func itoa(n int) string {
@@ -67,28 +66,23 @@ func itoa(n int) string {
 	return string(b)
 }
 
-// Dateiname ohne Endung: „Auftraggeber Fabr.-Nr. Datum“
-func ausgabeName(p *Protokoll) string {
-	t := []string{}
-	for _, z := range []string{"A5", "L12", "O3"} {
-		if v := strings.TrimSpace(p.Werte[z]); v != "" {
-			t = append(t, v)
-		}
-	}
-	if len(t) == 0 {
-		t = append(t, time.Now().Format("2006-01-02 15-04"))
-	}
-	return DateiName("Prüfprotokoll " + strings.Join(t, " "))
-}
-
-// Zielpfad ohne Überschreiben fremder Dateien: gleicher Name wird ersetzt (neu erstellt = aktualisiert)
-func ausgabePfad(p *Protokoll, endung string) (string, error) {
-	ordner := AusgabeOrdner()
-	if k := strings.TrimSpace(p.Werte["A5"]); k != "" {
-		ordner = filepath.Join(ordner, DateiName(k))
-	}
-	if err := os.MkdirAll(ordner, 0o755); err != nil {
+// Schreibt den Entwurf; dasselbe Protokoll ersetzt seine frühere Übergabe.
+func Uebergeben(p *Protokoll, von string) (string, error) {
+	u, err := uebergabeBauen(p, von)
+	if err != nil {
 		return "", err
 	}
-	return filepath.Join(ordner, ausgabeName(p)+endung), nil
+	if p.ID == "" {
+		return "", errors.New("Protokoll ist noch nicht gespeichert.")
+	}
+	if err := os.MkdirAll(UebergabeOrdner(), 0o755); err != nil {
+		return "", err
+	}
+	b, _ := json.MarshalIndent(u, "", " ")
+	pfad := filepath.Join(UebergabeOrdner(), p.ID+".json")
+	tmp := pfad + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+		return "", err
+	}
+	return pfad, os.Rename(tmp, pfad)
 }

@@ -108,16 +108,14 @@ async function speichern(still) {
   return true;
 }
 
-async function ausgabe(art) {
-  const knoepfe = document.querySelectorAll("#leiste button"); knoepfe.forEach(b => b.disabled = true);
-  meld("Excel erstellt das Protokoll …");
+async function uebergeben(protokoll) {
+  const knopf = $("#uebergeben"); knopf.disabled = true;
   try {
-    if (!await speichern(true)) return;
-    const r = await api("ausgabe", {...aktuell, [art]: true}, art === "pdf" ? "?oeffnen=1" : "");
-    if (!r.ok) { meld(r.error || "Fehler beim Erstellen.", "fehler"); return; }
-    meld(art === "drucken" ? "An den Drucker gesendet." : "Fertig: " + (r.pdf || r.xlsx), "ok");
+    if (!protokoll) { if (!await speichern(true)) return; }
+    const r = await api("uebergeben", protokoll || aktuell);
+    meld(r.ok ? "Übergeben. In der Service-Mappe: Formulare → Prüfung elektr. Geräte → „Aus Ladegeräte-Prüfung holen“." : (r.error || "Übergabe nicht möglich."), r.ok ? "ok" : "fehler");
   } catch (e) { meld("Keine Verbindung zum Programm.", "fehler"); }
-  finally { knoepfe.forEach(b => b.disabled = false); }
+  finally { knopf.disabled = false; }
 }
 
 async function verlauf() {
@@ -127,10 +125,11 @@ async function verlauf() {
   box.append(el("h2", {}, "Verlauf"));
   const l = el("div", {class: "liste"});
   for (const p of r.liste || []) {
-    const auf = el("button", {}, "Öffnen"), weg = el("button", {}, "Löschen");
+    const auf = el("button", {}, "Öffnen"), weg = el("button", {}, "Löschen"), ueb = el("button", {}, "Übergeben");
+    ueb.onclick = async () => { const x = await api("laden", undefined, "?id=" + p.id); if (x.ok) { await uebergeben(x.protokoll); $("#verlaufBox").hidden = true; $("#formular").hidden = false; $("#leiste").hidden = false; neuesProtokoll(x.protokoll); } };
     auf.onclick = async () => { const x = await api("laden", undefined, "?id=" + p.id); if (x.ok) neuesProtokoll(x.protokoll); };
     weg.onclick = async () => { if (confirm("Dieses Protokoll löschen?")) { await api("loeschen", {}, "?id=" + p.id); verlauf(); } };
-    l.append(el("div", {class: "eintrag"}, el("span", {}, p.titel || "Prüfprotokoll"), el("span", {class: "hint"}, new Date(p.zeit).toLocaleString("de-DE")), auf, weg));
+    l.append(el("div", {class: "eintrag"}, el("span", {}, p.titel || "Prüfprotokoll"), el("span", {class: "hint"}, new Date(p.zeit).toLocaleString("de-DE")), auf, ueb, weg));
   }
   if (!(r.liste || []).length) l.append(el("p", {class: "hint"}, "Noch keine Protokolle gespeichert."));
   box.append(l); box.hidden = false; $("#formular").hidden = true; $("#leiste").hidden = true;
@@ -155,10 +154,8 @@ async function start() {
 $("#neu").onclick = async () => { if (geaendert) await speichern(true); neuesProtokoll(); };
 $("#verlauf").onclick = verlauf;
 $("#speichern").onclick = () => speichern(false);
-$("#pdf").onclick = () => ausgabe("pdf");
-$("#xlsx").onclick = () => ausgabe("xlsx");
-$("#drucken").onclick = () => ausgabe("drucken");
-$("#einst").onclick = () => { $("#einstName").value = info.einst.name || ""; $("#einstTest").checked = !!info.einst.testversionen; $("#einstInfo").textContent = "Version " + info.version + " · Ausgabe: " + info.ausgabe; $("#einstDlg").showModal(); };
+$("#uebergeben").onclick = () => uebergeben();
+$("#einst").onclick = () => { $("#einstName").value = info.einst.name || ""; $("#einstTest").checked = !!info.einst.testversionen; $("#einstInfo").textContent = "Version " + info.version; $("#einstDlg").showModal(); };
 $("#einstZu").onclick = () => $("#einstDlg").close();
 $("#einstOk").onclick = async () => {
   info.einst.name = $("#einstName").value.trim(); info.einst.testversionen = $("#einstTest").checked;

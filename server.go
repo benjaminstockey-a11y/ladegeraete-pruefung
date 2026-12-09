@@ -60,7 +60,7 @@ func (a *App) Handler() http.Handler {
 	})
 	api("/api/info", func(w http.ResponseWriter, r *http.Request) {
 		e := a.sp.EinstLaden()
-		schreibe(w, map[string]any{"ok": true, "version": Version, "einst": e, "benutzer": BenutzerName(), "update": AktuellesUpdate(), "ausgabe": AusgabeOrdner()})
+		schreibe(w, map[string]any{"ok": true, "version": Version, "einst": e, "benutzer": BenutzerName(), "update": AktuellesUpdate()})
 	})
 	api("/api/einstellungen", func(w http.ResponseWriter, r *http.Request) {
 		var e Einstellungen
@@ -104,34 +104,21 @@ func (a *App) Handler() http.Handler {
 		}
 		schreibe(w, map[string]any{"ok": true})
 	})
-	api("/api/ausgabe", func(w http.ResponseWriter, r *http.Request) {
-		var an AusgabeAnfrage
-		if json.NewDecoder(io.LimitReader(r.Body, 2<<20)).Decode(&an) != nil {
+	api("/api/uebergeben", func(w http.ResponseWriter, r *http.Request) {
+		var p Protokoll
+		if json.NewDecoder(io.LimitReader(r.Body, 2<<20)).Decode(&p) != nil {
 			fehler(w, "Ungültige Anfrage.")
 			return
 		}
-		if !an.PDF && !an.XLSX && !an.Drucken {
-			fehler(w, "Bitte PDF, Excel oder Drucken wählen.")
-			return
-		}
-		erg, err := Ausgeben(&an)
-		if err != nil {
+		if err := a.sp.Speichern(&p); err != nil {
 			fehler(w, err.Error())
 			return
 		}
-		if erg.PDF != "" && r.URL.Query().Get("oeffnen") == "1" {
-			_ = Oeffnen(erg.PDF)
-		}
-		schreibe(w, map[string]any{"ok": true, "pdf": erg.PDF, "xlsx": erg.XLSX})
-	})
-	api("/api/zeigen", func(w http.ResponseWriter, r *http.Request) {
-		var d struct{ Pfad string }
-		if json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&d) != nil || !imAusgabeOrdner(d.Pfad) {
-			fehler(w, "Ungültiger Pfad.")
+		if _, err := Uebergeben(&p, a.sp.EinstLaden().Name); err != nil {
+			fehler(w, err.Error())
 			return
 		}
-		_ = OrdnerZeigen(d.Pfad)
-		schreibe(w, map[string]any{"ok": true})
+		schreibe(w, map[string]any{"ok": true, "id": p.ID})
 	})
 	api("/api/update-pruefen", func(w http.ResponseWriter, r *http.Request) {
 		schreibe(w, map[string]any{"ok": true, "update": UpdatePruefen(a.sp.EinstLaden().Testversionen)})
