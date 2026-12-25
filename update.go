@@ -18,7 +18,9 @@ import (
 var Version = "1.0.0"
 
 const (
-	UpdateRepo  = "benjaminstockey-a11y/ladegeraete-pruefung"
+	UpdateRepo  = "service-mappe/downloads"                   // öffentliches Download-Repository (nur Programmdateien)
+	TagPrefix   = "lp-v"                                      // Release-Namen dieses Programms dort: lp-v1.0.1, lp-v1.1.0-test1 …
+	AltRepo     = "benjaminstockey-a11y/ladegeraete-pruefung" // früherer Ort (nur Ersatzweg)
 	UpdateDatei = "Ladegeraete-Pruefung.exe"
 )
 
@@ -39,7 +41,8 @@ var (
 )
 
 func versionTeile(v string) []int {
-	v = strings.TrimPrefix(strings.TrimSpace(v), "v")
+	v = strings.TrimPrefix(strings.TrimSpace(v), TagPrefix)
+	v = strings.TrimPrefix(v, "v")
 	if i := strings.IndexAny(v, "-+ "); i >= 0 {
 		v = v[:i]
 	}
@@ -113,13 +116,13 @@ func UpdatePruefen(test bool) UpdateInfo {
 		return merken(info)
 	}
 	for _, r := range rel {
-		if r.Draft || (r.Pre && !test) {
+		if r.Draft || (r.Pre && !test) || !strings.HasPrefix(r.Tag, TagPrefix) {
 			continue
 		}
 		for _, a := range r.Assets {
 			if strings.EqualFold(a.Name, UpdateDatei) {
 				if neuer(r.Tag, Version) && (!info.Verfuegbar || neuer(r.Tag, info.Version)) {
-					info.Verfuegbar, info.Version, info.Hinweise, info.Test = true, strings.TrimPrefix(r.Tag, "v"), r.Body, r.Pre
+					info.Verfuegbar, info.Version, info.Hinweise, info.Test = true, strings.TrimPrefix(strings.TrimPrefix(r.Tag, TagPrefix), "v"), r.Body, r.Pre
 					info.url, info.groesse = a.URL, a.Size
 				}
 			}
@@ -203,7 +206,7 @@ func AltesUpdateAufraeumen() {
 func updateUeberWebseite(test bool) (UpdateInfo, bool) {
 	info := UpdateInfo{Geprueft: time.Now().Format("02.01.2006 15:04")}
 	cl := &http.Client{Timeout: 25 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	req, _ := http.NewRequest("HEAD", "https://github.com/"+UpdateRepo+"/releases/latest", nil)
+	req, _ := http.NewRequest("HEAD", "https://github.com/"+AltRepo+"/releases/latest", nil)
 	req.Header.Set("User-Agent", "Ladegeraete-Pruefung/"+Version)
 	resp, err := cl.Do(req)
 	if err != nil {
@@ -218,7 +221,7 @@ func updateUeberWebseite(test bool) (UpdateInfo, bool) {
 	tag := ort[i+5:]
 	if neuer(tag, Version) {
 		info.Verfuegbar, info.Version = true, strings.TrimPrefix(tag, "v")
-		info.url = "https://github.com/" + UpdateRepo + "/releases/download/" + tag + "/" + UpdateDatei
+		info.url = "https://github.com/" + AltRepo + "/releases/download/" + tag + "/" + UpdateDatei
 	}
 	return info, true
 }

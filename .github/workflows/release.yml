@@ -38,3 +38,15 @@ jobs:
           files: Ladegeraete-Pruefung.exe
           prerelease: ${{ contains(steps.v.outputs.version, '-') }}
           generate_release_notes: true
+      # Zusätzlich ins öffentliche Download-Repository (dort suchen die Programme ab der neuen Version nach Updates).
+      # Das alte Repository wird weiter beliefert, damit ältere Versionen noch auf die neue Version umsteigen.
+      - name: Ins Download-Repository veröffentlichen
+        if: steps.v.outputs.neu == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          DL=service-mappe/downloads
+          V="${{ steps.v.outputs.version }}"
+          case "$V" in *-*) PRE="--prerelease";; *) PRE="";; esac
+          gh release create "lp-v$V" Ladegeraete-Pruefung.exe -R "$DL" $PRE --latest=false --title "Ladegeräte-Prüfung $V" --notes "Automatisch erzeugt. Nur Programmdatei."
+
